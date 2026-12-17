@@ -1,5 +1,6 @@
 import express from "express"; // Importing express for the web framework
-import bodyParser from "body-parser"; // Importing bodyParser for parsing request bodies
+app.use(bodyParser.urlencoded({ extended: true }));
+app.use(bodyParser.json()); // Importing bodyParser for parsing request bodies
 import ejsLayouts from "express-ejs-layouts"; // Importing express-ejs-layouts for layout support
 import path from "path"; // Importing express-ejs-layouts for layout support
 import dotenv from "dotenv"; // Importing dotenv to load environment variables
