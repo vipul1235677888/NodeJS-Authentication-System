@@ -1,54 +1,54 @@
-import express from "express"; // Importing express for the web framework
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(bodyParser.json());
+import express from "express";
+import ejsLayouts from "express-ejs-layouts";
+import path from "path";
+import dotenv from "dotenv";
+import session from "express-session";
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
+
+import { connectUsingMongoose } from "./config/mongodb.js";
+import router from "./routes/routes.js";
+import authrouter from "./routes/authRoutes.js";
+
+dotenv.config();
+
+const app = express();
+
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());// Importing bodyParser for parsing request bodies
-import ejsLayouts from "express-ejs-layouts"; // Importing express-ejs-layouts for layout support
-import path from "path"; // Importing express-ejs-layouts for layout support
-import dotenv from "dotenv"; // Importing dotenv to load environment variables
-import session from "express-session"; // Importing express-session for session management
-import passport from "passport"; // Importing passport for authentication
-import { Strategy as GoogleStrategy } from "passport-google-oauth20"; // Importing Google OAuth 2.0 strategy for passport
+app.use(express.json());
 
-import { connectUsingMongoose } from "./config/mongodb.js"; // Importing MongoDB connection function
-import router from "./routes/routes.js"; // Importing main application routes
-import authrouter from "./routes/authRoutes.js"; // Importing authentication routes
-
-dotenv.config(); // Loading environment variables from .env file
-const app = express(); // Initializing express application
-
-//SESSION
 app.use(
   session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: true,
-    cookie: { secure: false },
+    cookie: { secure: false }
   })
 );
 
-//MIDDLEWARE
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(bodyParser.json());
-
-//Passport
 app.use(passport.initialize());
 app.use(passport.session());
 
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID: process.env.CLIENT_ID,
-      clientSecret: process.env.CLIENT_SECRET,
-      callbackURL: process.env.GOOGLE_CALLBACK_URL,
-      scope: ["profile", "email"],
-    },
-    function (accessToken, refreshToken, profile, callback) {
-      callback(null, profile);
-    }
-  )
-);
-
+if (
+  process.env.CLIENT_ID &&
+  process.env.CLIENT_SECRET &&
+  process.env.GOOGLE_CALLBACK_URL
+) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.CLIENT_ID,
+        clientSecret: process.env.CLIENT_SECRET,
+        callbackURL: process.env.GOOGLE_CALLBACK_URL
+      },
+      (accessToken, refreshToken, profile, callback) => {
+        callback(null, profile);
+      }
+    )
+  );
+} else {
+  console.warn("Google OAuth is disabled: credentials are not configured.");
+}
 passport.serializeUser((user, done) => {
   done(null, user);
 });
@@ -57,33 +57,27 @@ passport.deserializeUser((user, done) => {
   done(null, user);
 });
 
-// Set Templates
-app.set("view engine", "ejs"); // Define template engine
-app.use(ejsLayouts); // Use base template
-app.set("views", path.join(path.resolve(), "views")); // Define template directory
+app.set("view engine", "ejs");
+app.use(ejsLayouts);
+app.set("views", path.join(path.resolve(), "views"));
 
-// DB Connection
-//connectUsingMongoose();
-
-//ROUTES
 app.get("/", (req, res) => {
-  res.send("Hey Ninja ! Go to /user/signin for the login page.");
+  res.send("Hey Ninja! Go to /user/signin for the login page.");
 });
+
 app.use("/user", router);
 app.use("/auth", authrouter);
 app.use(express.static("public"));
 
-//LISTEN
 const PORT = process.env.PORT || 3000;
 
 connectUsingMongoose()
-    .then(() => {
-        app.listen(PORT, "0.0.0.0", () => {
-            console.log(`Server running on port ${PORT}`);
-        });
-    })
-    .catch((err) => {
-        console.error("Application startup failed:", err);
-        process.exit(1);
+  .then(() => {
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running on port ${PORT}`);
     });
-});
+  })
+  .catch((err) => {
+    console.error("Application startup failed:", err);
+    process.exit(1);
+  });
